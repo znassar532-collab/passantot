@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#1e1b4b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>مغامرات بسنتوت | Basentot Adventures</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./assets/app.css" />
+</head>
+<body class="bg-slate-950 text-white font-arabic overflow-hidden select-none touch-none">
+  <div id="app" class="relative w-screen h-[100dvh] overflow-hidden">
+
+    <!-- Main Game Canvas -->
+    <canvas id="game-canvas" class="block w-full h-full"></canvas>
+
+    <!-- Top Gameplay HUD -->
+    <div id="hud" class="hidden fixed top-0 inset-x-0 z-20 pointer-events-none p-2 sm:p-4 flex items-start justify-between gap-2">
+      <!-- Chapter & Objective Info -->
+      <div class="pointer-events-auto flex flex-col gap-1.5 max-w-[68%] sm:max-w-md">
+        <div class="flex items-center gap-2 bg-slate-900/75 backdrop-blur-md border border-white/15 rounded-2xl px-3 py-1.5 shadow-lg">
+          <span id="hud-chapter-badge" class="inline-flex items-center justify-center px-2 py-0.5 text-xs font-extrabold rounded-xl bg-gradient-to-l from-pink-500 to-violet-500 text-white shrink-0">
+            1 / 14
+          </span>
+          <span id="hud-chapter-title" class="text-xs sm:text-sm font-bold text-amber-100 truncate">
+            بداية جديدة (2023)
+          </span>
+        </div>
+        <!-- Progress bar + Objective -->
+        <div class="bg-slate-900/70 backdrop-blur-md border border-white/10 rounded-xl px-3 py-1.5 shadow flex flex-col gap-1">
+          <div class="flex items-center justify-between gap-3 text-[11px] sm:text-xs text-slate-200">
+            <span id="hud-objective" class="font-semibold truncate">اكتشفي الذكرى الأولى</span>
+            <span id="hud-counter" class="font-extrabold text-amber-300 shrink-0 hidden">0/5</span>
+          </div>
+          <div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
+            <div id="hud-progress-fill" class="h-full bg-gradient-to-l from-amber-400 via-pink-500 to-violet-500 transition-all duration-300 rounded-full" style="width: 7%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Top-Left Controls (Audio & Pause) -->
+      <div class="pointer-events-auto flex items-center gap-2">
+        <button id="btn-hud-mute" type="button" aria-label="كتم أو تشغيل الصوت"
+          class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-slate-900/75 backdrop-blur-md border border-white/15 flex items-center justify-center text-white hover:bg-slate-800/90 active:scale-95 transition shadow-lg">
+          <span id="icon-sound-on" class="block">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/></svg>
+          </span>
+          <span id="icon-sound-off" class="hidden">
+            <svg class="w-5 h-5 text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"/><path stroke-linecap="round" stroke-linejoin="round" d="M23 9l-6 6M17 9l6 6"/></svg>
+          </span>
+        </button>
+        <button id="btn-hud-pause" type="button" aria-label="إيقاف مؤقت"
+          class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-slate-900/75 backdrop-blur-md border border-white/15 flex items-center justify-center text-white hover:bg-slate-800/90 active:scale-95 transition shadow-lg">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 4H6v16h4V4zM18 4h-4v16h4V4z"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Interaction Floating Prompt (Desktop & Mobile) -->
+    <div id="interact-hint" class="hidden fixed bottom-28 sm:bottom-24 left-1/2 -translate-x-1/2 z-20 pointer-events-auto cursor-pointer">
+      <div class="px-4 py-1.5 rounded-full bg-amber-400/95 text-slate-950 font-extrabold text-xs sm:text-sm shadow-xl border-2 border-white/60 animate-bounce flex items-center gap-1.5">
+        <span>✨</span>
+        <span id="interact-hint-text">اضغطي E أو زر التفاعل</span>
+      </div>
+    </div>
+
+    <!-- Mobile Touch Controls -->
+    <div id="mobile-controls" class="hidden fixed inset-x-0 bottom-0 z-20 pointer-events-none px-3 pb-3 sm:px-6 sm:pb-5 flex items-end justify-between" dir="ltr">
+      <!-- Left/Right Movement Pad -->
+      <div class="pointer-events-auto flex items-center gap-2.5 sm:gap-3">
+        <button id="touch-left" type="button" aria-label="تحرك لليسار"
+          class="touch-btn w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-slate-900/65 backdrop-blur-md border-2 border-white/25 flex items-center justify-center text-white shadow-xl active:scale-90 active:bg-pink-500/70 transition">
+          <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+        </button>
+        <button id="touch-right" type="button" aria-label="تحرك لليمين"
+          class="touch-btn w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-slate-900/65 backdrop-blur-md border-2 border-white/25 flex items-center justify-center text-white shadow-xl active:scale-90 active:bg-pink-500/70 transition">
+          <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+        </button>
+      </div>
+
+      <!-- Action Buttons: Interact & Jump -->
+      <div class="pointer-events-auto flex items-end gap-2.5 sm:gap-3">
+        <button id="touch-interact" type="button" aria-label="تفاعل"
+          class="touch-btn w-13 h-13 sm:w-15 sm:h-15 px-3 py-3 rounded-2xl bg-amber-500/80 backdrop-blur-md border-2 border-amber-200/70 flex flex-col items-center justify-center text-slate-950 font-black shadow-xl active:scale-90 transition opacity-65">
+          <span class="text-lg leading-none">✨</span>
+          <span class="text-[10px] font-extrabold mt-0.5">تفاعل</span>
+        </button>
+        <button id="touch-jump" type="button" aria-label="قفز"
+          class="touch-btn w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-br from-pink-500/90 to-violet-600/90 backdrop-blur-md border-2 border-white/40 flex flex-col items-center justify-center text-white font-black shadow-2xl active:scale-90 transition">
+          <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/></svg>
+          <span class="text-[10px] font-bold">قفز</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Dialogue Overlay -->
+    <div id="dialogue-overlay" class="hidden fixed inset-x-0 bottom-0 z-30 p-3 sm:p-6 flex justify-center pointer-events-auto">
+      <div id="dialogue-card" class="w-full max-w-2xl bg-slate-900/95 backdrop-blur-xl border-2 border-pink-400/50 rounded-3xl p-4 sm:p-5 shadow-2xl transition-all duration-200 cursor-pointer">
+        <div class="flex items-start gap-3 sm:gap-4">
+          <div id="dialogue-avatar" class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-pink-500 to-violet-600 flex items-center justify-center text-2xl shrink-0 border-2 border-white/30 shadow-md">
+            👧🏻
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <span id="dialogue-speaker" class="text-sm sm:text-base font-extrabold text-pink-300">بسنت</span>
+              <span class="text-[11px] text-slate-400 font-semibold">اضغطي للمتابعة ◀</span>
+            </div>
+            <p id="dialogue-text" class="text-sm sm:text-base leading-relaxed text-white font-semibold min-h-[2.5rem]"></p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Chapter Transition Screen -->
+    <div id="transition-screen" class="hidden fixed inset-0 z-40 bg-slate-950/95 backdrop-blur-xl flex flex-col items-center justify-center p-6 text-center transition-opacity duration-500">
+      <div class="max-w-lg space-y-4 animate-fade-in">
+        <div id="transition-badge" class="inline-block px-4 py-1 rounded-full bg-gradient-to-l from-pink-500/20 to-violet-500/20 border border-pink-400/40 text-pink-300 text-xs sm:text-sm font-extrabold tracking-wide">
+          الفصل الأول • 2023
+        </div>
+        <h2 id="transition-title" class="text-3xl sm:text-5xl font-black text-amber-100 drop-shadow-lg leading-tight">
+          بداية حكاية جديدة
+        </h2>
+        <p id="transition-subtitle" class="text-sm sm:text-lg text-slate-300 font-medium leading-relaxed">
+          2023... كانت بداية حكاية جديدة...
+        </p>
+        <div class="pt-4">
+          <div class="w-16 h-1 mx-auto rounded-full bg-gradient-to-l from-pink-500 to-amber-400 animate-pulse"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Title / Start Screen -->
+    <div id="title-screen" class="fixed inset-0 z-40 flex flex-col items-center justify-center p-4 sm:p-8 bg-gradient-to-b from-indigo-950 via-purple-950 to-slate-950 overflow-y-auto">
+      <!-- Decorative floating stars -->
+      <div class="absolute inset-0 overflow-hidden pointer-events-none opacity-60">
+        <div class="star-bg"></div>
+      </div>
+
+      <div class="relative z-10 w-full max-w-md bg-slate-900/75 backdrop-blur-xl border border-white/15 rounded-3xl p-6 sm:p-8 shadow-2xl text-center space-y-5">
+        <!-- Animated Character Emblem -->
+        <div class="mx-auto w-20 h-20 sm:w-24 sm:h-24 rounded-3xl bg-gradient-to-br from-pink-500 via-rose-400 to-amber-300 p-1 shadow-xl animate-float">
+          <div class="w-full h-full rounded-[20px] bg-slate-900/90 flex items-center justify-center text-4xl sm:text-5xl">
+            🎂
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-pink-500/15 border border-pink-400/30 text-pink-200 text-xs font-bold animate-pulse-soft">
+            Made with love ❤️
+          </span>
+          <h1 class="text-3xl sm:text-4xl font-black bg-gradient-to-l from-amber-200 via-pink-300 to-white bg-clip-text text-transparent pt-1">
+            مغامرات بسنتوت
+          </h1>
+          <p class="text-xs sm:text-sm font-semibold text-violet-200/80 tracking-wide">
+            Basentot Adventures
+          </p>
+          <p class="text-sm sm:text-base text-slate-300 font-semibold pt-1">
+            رحلة بدأت في 2023...
+          </p>
+        </div>
+
+        <div class="space-y-2.5 pt-2">
+          <button id="btn-start-game" type="button"
+            class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-l from-pink-500 via-rose-500 to-amber-500 text-white font-black text-base sm:text-lg shadow-lg shadow-pink-500/30 hover:brightness-110 active:scale-95 transition">
+            ابدئي المغامرة ✨
+          </button>
+
+          <button id="btn-continue-game" type="button"
+            class="hidden w-full py-3 px-6 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/20 text-amber-200 font-bold text-sm sm:text-base active:scale-95 transition">
+            استكمال الرحلة (الفصل <span id="saved-chapter-num">1</span>) ▶
+          </button>
+
+          <div class="flex gap-2">
+            <button id="btn-open-chapters" type="button"
+              class="flex-1 py-2.5 px-4 rounded-2xl bg-slate-800/80 hover:bg-slate-800 border border-white/10 text-slate-200 font-bold text-xs sm:text-sm active:scale-95 transition">
+              اختيار الفصل 📖
+            </button>
+            <button id="btn-title-sound" type="button"
+              class="py-2.5 px-4 rounded-2xl bg-slate-800/80 hover:bg-slate-800 border border-white/10 text-slate-200 font-bold text-xs sm:text-sm active:scale-95 transition">
+              🔊 الصوت
+            </button>
+          </div>
+        </div>
+
+        <p class="text-[11px] text-slate-400 leading-relaxed pt-1">
+          الكمبيوتر: الأسهم أو A/D للحركة • Space للقفز • E للتفاعل<br />
+          الموبايل: استخدمي أزرار اللمس على الشاشة
+        </p>
+      </div>
+    </div>
+
+    <!-- Chapter Select Modal -->
+    <div id="chapters-modal" class="hidden fixed inset-0 z-[60] bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+      <div class="w-full max-w-lg max-h-[85dvh] bg-slate-900 border border-white/15 rounded-3xl p-5 shadow-2xl flex flex-col">
+        <div class="flex items-center justify-between pb-3 border-b border-white/10">
+          <h3 class="text-lg sm:text-xl font-black text-amber-200">فصول المغامرة</h3>
+          <button id="btn-close-chapters" type="button" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold">✕</button>
+        </div>
+        <div id="chapters-list" class="flex-1 overflow-y-auto py-3 space-y-2 pr-1"></div>
+      </div>
+    </div>
+
+    <!-- Pause & Settings Modal -->
+    <div id="pause-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
+      <div class="w-full max-w-sm bg-slate-900 border border-white/15 rounded-3xl p-6 shadow-2xl space-y-4">
+        <div class="text-center space-y-1">
+          <h3 class="text-2xl font-black text-white">إيقاف مؤقت</h3>
+          <p id="pause-chapter-label" class="text-xs text-pink-300 font-bold">الفصل 1</p>
+        </div>
+
+        <div class="space-y-2.5">
+          <button id="btn-resume" type="button"
+            class="w-full py-3 rounded-2xl bg-gradient-to-l from-pink-500 to-violet-600 text-white font-black text-base shadow-lg active:scale-95 transition">
+            استئناف اللعب ▶
+          </button>
+          <button id="btn-restart-chapter" type="button"
+            class="w-full py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-slate-100 font-bold text-sm active:scale-95 transition">
+            إعادة الفصل الحالي ↺
+          </button>
+          <button id="btn-pause-chapters" type="button"
+            class="w-full py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-slate-100 font-bold text-sm active:scale-95 transition">
+            اختيار فصل آخر 📖
+          </button>
+        </div>
+
+        <!-- Audio Settings -->
+        <div class="bg-slate-800/60 rounded-2xl p-3.5 space-y-3 border border-white/10">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-bold text-slate-200">المؤثرات والموسيقى</span>
+            <button id="btn-pause-mute" type="button" class="px-3 py-1 rounded-xl bg-pink-500/20 border border-pink-400/40 text-pink-200 text-xs font-extrabold">
+              مفعّل
+            </button>
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs text-slate-400">
+              <span>مستوى الصوت</span>
+              <span id="volume-value">70%</span>
+            </div>
+            <input id="volume-slider" type="range" min="0" max="100" value="70"
+              class="w-full accent-pink-500 cursor-pointer" />
+          </div>
+        </div>
+
+        <button id="btn-replay-full" type="button"
+          class="w-full py-2.5 rounded-2xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-200 font-bold text-xs active:scale-95 transition">
+          إعادة اللعبة من البداية (الفصل 1)
+        </button>
+      </div>
+    </div>
+
+    <!-- Chapter 13 Incoming Phone Call Overlay -->
+    <div id="phone-call-overlay" class="hidden fixed inset-0 z-40 bg-slate-950/85 backdrop-blur-xl flex items-center justify-center p-4">
+      <div class="w-full max-w-xs bg-gradient-to-b from-slate-800 to-slate-900 border-2 border-white/20 rounded-[2.5rem] p-6 shadow-2xl text-center space-y-6">
+        <div class="text-xs text-emerald-400 font-bold tracking-wider animate-pulse">مكالمة واردة...</div>
+        <div class="mx-auto w-24 h-24 rounded-full bg-gradient-to-br from-sky-400 to-indigo-600 flex items-center justify-center text-4xl shadow-xl ring-4 ring-emerald-400/40 animate-bounce">
+          📱
+        </div>
+        <div class="space-y-1">
+          <h3 class="text-2xl font-black text-white">زياد ❤️</h3>
+          <p class="text-xs text-slate-400">موبايل • بيتصل بيكي</p>
+        </div>
+        <div class="pt-4">
+          <button id="btn-answer-call" type="button"
+            class="w-full py-3.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-base shadow-lg shadow-emerald-500/30 active:scale-95 transition flex items-center justify-center gap-2">
+            <span>رد على المكالمة</span>
+            <span>📞</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Chapter 14 Birthday Surprise Celebration Screen -->
+    <div id="ending-screen" class="hidden fixed inset-0 z-50 bg-gradient-to-b from-indigo-950/95 via-purple-950/95 to-slate-950/95 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+      <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none w-full h-full"></canvas>
+
+      <div class="relative z-10 w-full max-w-lg bg-slate-900/85 backdrop-blur-xl border-2 border-amber-300/40 rounded-3xl p-6 sm:p-8 shadow-2xl text-center space-y-5 my-auto">
+        <div class="text-4xl sm:text-5xl animate-bounce">🎉🎂🎈</div>
+        <div class="space-y-2">
+          <h2 class="text-3xl sm:text-5xl font-black bg-gradient-to-l from-amber-300 via-pink-300 to-rose-200 bg-clip-text text-transparent">
+            مفاجــــأة!!!
+          </h2>
+          <p class="text-lg sm:text-2xl font-extrabold text-white">
+            كل سنة وإنتي طيبة يا بسنتوت ❤️
+          </p>
+        </div>
+
+        <!-- Characters Trio -->
+        <div class="flex items-center justify-center gap-4 py-2">
+          <div class="flex flex-col items-center gap-1">
+            <div class="w-14 h-14 rounded-2xl bg-sky-500/20 border border-sky-400/50 flex items-center justify-center text-2xl">🧑🏻</div>
+            <span class="text-xs font-bold text-sky-300">زياد</span>
+          </div>
+          <div class="flex flex-col items-center gap-1 scale-110">
+            <div class="w-16 h-16 rounded-2xl bg-pink-500/25 border-2 border-pink-400 flex items-center justify-center text-3xl shadow-lg">👸🏻</div>
+            <span class="text-xs font-black text-pink-300">بسنت</span>
+          </div>
+          <div class="flex flex-col items-center gap-1">
+            <div class="w-14 h-14 rounded-2xl bg-emerald-500/20 border border-emerald-400/50 flex items-center justify-center text-2xl">👩🏻</div>
+            <span class="text-xs font-bold text-emerald-300">إسراء</span>
+          </div>
+        </div>
+
+        <!-- Reveal Surprise Button -->
+        <div id="ending-reveal-wrap">
+          <button id="btn-open-surprise" type="button"
+            class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-l from-amber-400 via-pink-500 to-violet-600 text-white font-black text-lg shadow-xl shadow-pink-500/30 hover:brightness-110 active:scale-95 transition animate-pulse-soft">
+            افتحي المفاجأة 🎁
+          </button>
+        </div>
+
+        <!-- Personal Birthday Message (hidden until opened) -->
+        <div id="ending-letter-box" class="hidden space-y-4 text-right bg-white/5 border border-amber-300/30 rounded-2xl p-4 sm:p-5">
+          <p id="ending-personal-message" class="text-sm sm:text-base leading-loose text-amber-50 font-semibold"></p>
+          <div class="pt-3 border-t border-white/10 text-center space-y-2">
+            <p class="text-lg sm:text-xl font-black text-amber-300" dir="ltr">THE END?</p>
+            <p class="text-sm font-bold text-pink-200">ولا لسه في مغامرات كتير جاية...</p>
+            <button id="btn-open-capsule" type="button"
+              class="w-full mt-2 py-3 px-5 rounded-2xl bg-gradient-to-l from-pink-500 via-rose-500 to-amber-500 text-white font-black text-base shadow-lg shadow-pink-500/30 hover:brightness-110 active:scale-95 transition">
+              افتحي كبسولة الصور 📸✨
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2.5 pt-2">
+          <button id="btn-ending-replay" type="button"
+            class="flex-1 py-3 px-5 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-extrabold text-sm active:scale-95 transition">
+            إعادة المغامرة 🔄
+          </button>
+          <button id="btn-ending-menu" type="button"
+            class="flex-1 py-3 px-5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-slate-200 font-bold text-sm active:scale-95 transition">
+            القائمة الرئيسية 🏠
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Photo Capsule Slideshow Screen -->
+  <div id="capsule-screen" class="hidden fixed inset-0 z-[70] bg-slate-950/95 backdrop-blur-xl flex flex-col items-center justify-center p-4 overflow-y-auto">
+    <div class="w-full max-w-md space-y-4 my-auto">
+      <div class="flex items-center justify-between">
+        <span class="px-3 py-1 rounded-full bg-pink-500/20 border border-pink-400/40 text-pink-200 text-xs font-extrabold">
+          كبسولة الذكريات 📸
+        </span>
+        <span id="capsule-counter" class="text-xs font-bold text-amber-300">1 / 8</span>
+        <button id="btn-close-capsule" type="button"
+          class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold flex items-center justify-center">✕</button>
+      </div>
+
+      <!-- Polaroid Memory Card -->
+      <div id="capsule-card" class="bg-white rounded-3xl p-3.5 sm:p-4 shadow-2xl border-4 border-amber-200/80 transition-all duration-300">
+        <div class="relative w-full aspect-[4/3] rounded-2xl overflow-hidden bg-gradient-to-br from-indigo-950 via-purple-900 to-pink-900 flex items-center justify-center">
+          <img id="capsule-img" src="" alt="ذكرى من مغامرات بسنتوت" class="w-full h-full object-contain bg-slate-950 hidden" />
+          <div id="capsule-fallback" class="flex flex-col items-center justify-center gap-2 text-center p-4">
+            <span id="capsule-emoji" class="text-6xl animate-bounce">📸</span>
+            <span class="text-xs text-pink-200/80 font-bold">مكان الصورة (photos/)</span>
+          </div>
+          <span id="capsule-badge" class="absolute top-3 right-3 px-3 py-1 rounded-full bg-slate-900/80 backdrop-blur text-amber-200 text-xs font-extrabold border border-white/20">
+            2023
+          </span>
+        </div>
+
+        <div class="pt-3.5 pb-1 px-2 text-center space-y-1">
+          <p id="capsule-caption" class="text-slate-900 font-extrabold text-sm sm:text-base leading-relaxed"></p>
+        </div>
+      </div>
+
+      <!-- Slideshow Controls -->
+      <div class="flex items-center justify-between gap-2">
+        <button id="btn-capsule-prev" type="button"
+          class="flex-1 py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-white font-bold text-sm active:scale-95 transition">
+          ▶ السابق
+        </button>
+        <button id="btn-capsule-autoplay" type="button"
+          class="px-4 py-2.5 rounded-2xl bg-pink-500/20 border border-pink-400/40 text-pink-200 font-extrabold text-xs active:scale-95 transition">
+          ⏸ تلقائي
+        </button>
+        <button id="btn-capsule-next" type="button"
+          class="flex-1 py-2.5 rounded-2xl bg-gradient-to-l from-pink-500 to-violet-600 text-white font-bold text-sm active:scale-95 transition">
+          التالي ◀
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script defer src="./assets/app.js"></script>
+</body>
+</html>
